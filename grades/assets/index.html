@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Дневник оценок</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f8;color:#17202a}
+.top{position:sticky;top:0;background:#2563eb;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;z-index:5}
+.top .back{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;min-width:44px;height:44px;font-size:20px}
+.top .title{font-weight:700;font-size:17px;flex:1;line-height:1.2}
+.top .ver{font-size:11px;opacity:.85}
+.wrap{padding:12px;max-width:640px;margin:0 auto;padding-bottom:90px}
+.view{display:none}.view.active{display:block}
+.card{background:#fff;border:1px solid #dfe5ec;border-radius:14px;padding:12px;margin:9px 0}
+.card.tap:active{background:#eef3ff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-weight:650;font-size:15.5px}
+.small{font-size:12.5px;color:#64748b;line-height:1.4}
+.btn{display:block;width:100%;text-align:center;background:#2563eb;color:#fff;border:0;border-radius:12px;padding:13px;margin:10px 0;font-weight:700;font-size:15px;min-height:50px}
+.btn.green{background:#1a9e54}.btn.grey{background:#fff;color:#17202a;border:1px solid #cbd5e1}
+.btn.red{background:#dc2626}.btn.smallbtn{padding:10px;min-height:44px;font-size:13.5px}
+.iconbtn{border:1px solid #cbd5e1;background:#fff;border-radius:10px;min-width:44px;height:44px;font-size:16px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 6px;border-radius:7px;font-weight:700;font-size:13px;color:#fff;margin:1px}
+.g5{background:#1a9e54}.g4{background:#2563eb}.g3{background:#d97706}.g2{background:#dc2626}
+.final{font-size:19px;font-weight:800;min-width:30px;text-align:center}
+.f5{color:#1a9e54}.f4{color:#2563eb}.f3{color:#d97706}.f2{color:#dc2626}.fnull{color:#94a3b8}
+.quarters{display:flex;gap:6px;margin:10px 0}
+.q{flex:1;text-align:center;border:1px solid #cbd5e1;border-radius:10px;padding:11px 2px;font-size:13.5px;background:#fff;min-height:44px}
+.q.active{background:#2563eb;color:#fff;font-weight:700;border-color:#2563eb}
+.headrow{display:grid;grid-template-columns:1fr 62px 46px;gap:6px;font-size:10.5px;color:#64748b;padding:2px 2px 5px;text-transform:uppercase}
+.srow{display:grid;grid-template-columns:1fr 62px 46px;gap:6px;align-items:center;border-top:1px solid #e5eaf1;padding:9px 2px;background:#fff}
+.srow:first-of-type{border-top:0}
+.avg{font-size:12px;color:#64748b;white-space:nowrap}
+.need{border-left:5px solid #d97706}.need.good{border-left-color:#1a9e54}.need.bad{border-left-color:#dc2626}
+.grades{display:flex;gap:8px;margin:12px 0}
+.gb{flex:1;height:58px;border-radius:14px;color:#fff;font-size:24px;font-weight:800;border:0}
+.gb:active{opacity:.75}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;font-size:15px;margin:5px 0;background:#fff;min-height:48px}
+label{font-size:13px;color:#475569;display:block;margin-top:8px}
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-end;z-index:20}
+#modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+.sheet h3{margin:2px 0 8px;font-size:17px}
+.listitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 4px;border-top:1px solid #e5eaf1;min-height:52px}
+.empty{text-align:center;color:#64748b;padding:26px 12px;line-height:1.5}
+.warn{color:#b45309;font-weight:650}
+</style></head><body>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Дневник оценок</div><div class="ver" id="upd-ver" title="Обновления">1.0.0</div></div>
+<div class="wrap">
+<div class="view" id="viewClasses"></div>
+<div class="view" id="viewStudents"></div>
+<div class="view" id="viewStudent"></div>
+<div class="view" id="viewSubject"></div>
+<div class="view" id="viewSummary"></div>
+<div class="view" id="viewSettings"></div>
+</div>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<script src="logic.js"></script>
+<script>
+var L = window.GradesLogic;
+var KEY='grades_v1';
+var PRESET=['Математика','Русский язык','Литература','Английский язык','История','Обществознание','География','Биология','Физика','Химия','Информатика','Физкультура','ИЗО','Музыка','Технология','ОБЖ','Родной язык'];
+var TYPES=['','контрольная','самостоятельная','ответ у доски','домашняя','другое'];
+var data=load();
+var nav={view:'classes',classId:null,studentId:null,subjectId:null,quarter:data.currentQuarter||2,search:'',whatif:[]};
+function load(){
+  try{var d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.classes) return d;}catch(e){}
+  return {classes:[],settings:{thresholds:{3:2.5,4:3.5,5:4.5},yearMethod:'quarters'},currentQuarter:2};
+}
+function save(){ data.currentQuarter=nav.quarter; localStorage.setItem(KEY,JSON.stringify(data)); }
+function uid(){return 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(m){ if(window.Android&&Android.toast) Android.toast(m); }
+function share(t){ if(window.Android&&Android.shareText) Android.shareText(t); else { showText('Текст',t); } }
+function th(){ return data.settings.thresholds; }
+function findClass(){ return data.classes.find(function(c){return c.id===nav.classId;}); }
+function findStudent(){ var c=findClass(); return c?c.students.find(function(s){return s.id===nav.studentId;}):null; }
+function findSubject(){ var s=findStudent(); return s?s.subjects.find(function(x){return x.id===nav.subjectId;}):null; }
+function fclass(p){ return p===null?'fnull':'f'+p; }
+function chip(v){ return '<span class="chip g'+v+'">'+v+'</span>'; }
+function setTop(t){ document.getElementById('topTitle').textContent=t; document.getElementById('backBtn').style.visibility=(nav.view==='classes')?'hidden':'visible'; }
+function show(view){
+  nav.view=view;
+  ['Classes','Students','Student','Subject','Summary','Settings'].forEach(function(v){
+    document.getElementById('view'+v).classList.toggle('active', view===v.toLowerCase());
+  });
+  ({classes:renderClasses,students:renderStudents,student:renderStudent,subject:renderSubject,summary:renderSummary,settings:renderSettings})[view]();
+  window.scrollTo(0,0);
+}
+function goBack(){
+  if(document.getElementById('modal').classList.contains('open')){closeModal();return;}
+  if(nav.view==='subject') show('student');
+  else if(nav.view==='student') show('students');
+  else if(nav.view==='summary') show('students');
+  else if(nav.view==='students') show('classes');
+  else if(nav.view==='settings') show('classes');
+}
+window.handleAndroidBack=function(){
+  if(document.getElementById('modal').classList.contains('open')){closeModal();return true;}
+  if(nav.view==='classes') return false;
+  goBack(); return true;
+};
+// --- модалки ---
+function openSheet(html){ document.getElementById('sheet').innerHTML=html; document.getElementById('modal').classList.add('open'); }
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+function askText(title,label,initial,cb){
+  openSheet('<h3>'+esc(title)+'</h3><label>'+esc(label)+'</label><input id="mInput" value="'+esc(initial||'')+'"><button class="btn green" id="mOk">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  var inp=document.getElementById('mInput'); inp.focus();
+  document.getElementById('mOk').onclick=function(){ var v=inp.value.trim(); if(!v){toast('Введите название');return;} closeModal(); cb(v); };
+}
+function askConfirm(title,text,cb){
+  openSheet('<h3>'+esc(title)+'</h3><div class="small" style="font-size:14px">'+esc(text)+'</div><button class="btn red" id="mOk">Да, удалить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  document.getElementById('mOk').onclick=function(){ closeModal(); cb(); };
+}
+function showText(title,text){
+  openSheet('<h3>'+esc(title)+'</h3><textarea rows="10" readonly>'+esc(text)+'</textarea><button class="btn grey" onclick="closeModal()">Закрыть</button>');
+}
+function itemMenu(title,items){
+  var h='<h3>'+esc(title)+'</h3>';
+  items.forEach(function(it,i){ h+='<div class="listitem" data-i="'+i+'"><span>'+esc(it.label)+'</span><span>›</span></div>'; });
+  h+='<button class="btn grey" onclick="closeModal()">Отмена</button>';
+  openSheet(h);
+  Array.prototype.forEach.call(document.querySelectorAll('.listitem'),function(el){
+    el.onclick=function(){ closeModal(); items[+el.dataset.i].fn(); };
+  });
+}
+// --- Классы ---
+function renderClasses(){
+  setTop('Дневник оценок');
+  var h='';
+  if(!data.classes.length) h+='<div class="empty">Пока пусто.<br>Создайте первый класс — или откройте «Один ученик», если ведёте дневник одного ребёнка.</div>';
+  data.classes.forEach(function(c){
+    var avgs=c.students.map(function(s){return L.studentQuarterAvg(s,nav.quarter);}).filter(function(a){return a!==null;});
+    var ca=avgs.length?avgs.reduce(function(a,b){return a+b;},0)/avgs.length:null;
+    h+='<div class="card tap" onclick="openClass(\''+c.id+'\')"><div class="row"><div><div class="name">'+esc(c.name)+'</div><div class="small">'+c.students.length+' уч. · средний класса '+L.fmtAvg(ca)+'</div></div><div class="final '+fclass(L.prelimFromAvg(ca,th()))+'">'+L.fmtAvg(ca)+'</div></div></div>';
+  });
+  h+='<div class="card tap" onclick="openSingle()"><div class="name">Один ученик</div><div class="small">Дневник без класса — для родителя или самого ученика</div></div>';
+  h+='<button class="btn" onclick="addClass()">+ Новый класс</button>';
+  h+='<button class="btn grey" onclick="show(\'settings\')">⚙ Настройки и бэкап</button>';
+  document.getElementById('viewClasses').innerHTML=h;
+}
+function addClass(){ askText('Новый класс','Название, например 5 «А»','',function(v){ data.classes.push({id:uid(),name:v,students:[]}); save(); renderClasses(); }); }
+function openClass(id){ nav.classId=id; show('students'); }
+function openSingle(){
+  var c=data.classes.find(function(x){return x.single;});
+  if(!c){ c={id:uid(),name:'Мой дневник',single:true,students:[]}; data.classes.push(c); save(); }
+  nav.classId=c.id; show('students');
+}
+function classMenu(){
+  var c=findClass();
+  itemMenu(c.name,[
+    {label:'Переименовать класс',fn:function(){ askText('Переименовать','Название класса',c.name,function(v){c.name=v;save();renderStudents();}); }},
+    {label:'Сводка по классу',fn:function(){ show('summary'); }},
+    {label:'Удалить класс со всеми учениками',fn:function(){ askConfirm('Удалить класс?','Класс «'+c.name+'» и все его ученики с оценками будут удалены.',function(){ data.classes=data.classes.filter(function(x){return x.id!==c.id;}); save(); show('classes'); }); }}
+  ]);
+}
+// --- Ученики ---
+function renderStudents(){
+  var c=findClass(); if(!c){show('classes');return;}
+  setTop(c.name);
+  var h='<input placeholder="Поиск ученика…" value="'+esc(nav.search)+'" oninput="nav.search=this.value;renderStudentsList()"><div id="studentsList"></div>';
+  h+='<button class="btn" onclick="addStudent()">+ Ученик</button><button class="btn grey" onclick="show(\'summary\')">Сводка по классу</button><button class="btn grey" onclick="classMenu()">⋮ Класс: переименовать / удалить</button>';
+  document.getElementById('viewStudents').innerHTML=h;
+  renderStudentsList();
+}
+function renderStudentsList(){
+  var c=findClass(); if(!c) return;
+  var q=nav.search.toLowerCase();
+  var list=c.students.filter(function(s){return !q||s.name.toLowerCase().indexOf(q)>=0;});
+  var h='';
+  if(!list.length) h='<div class="empty">Учеников пока нет. Нажмите «+ Ученик».</div>';
+  list.forEach(function(s){
+    var a=L.studentQuarterAvg(s,nav.quarter); var risk=L.studentRiskSubjects(s,nav.quarter,th());
+    h+='<div class="card tap" onclick="openStudent(\''+s.id+'\')"><div class="row"><div><div class="name">'+esc(s.name)+'</div><div class="small">'+(risk.length?('⚠ зона риска: '+esc(risk.join(', '))):'все предметы на 4 и 5')+'</div></div><div><span class="avg">ср.</span> <span class="final '+fclass(L.prelimFromAvg(a,th()))+'">'+L.fmtAvg(a)+'</span></div></div></div>';
+  });
+  document.getElementById('studentsList').innerHTML=h;
+}
+function addStudent(){ askText('Новый ученик','Фамилия и имя','',function(v){ findClass().students.push({id:uid(),name:v,subjects:[]}); save(); renderStudents(); }); }
+function openStudent(id){ nav.studentId=id; show('student'); }
+function studentMenu(){
+  var s=findStudent();
+  itemMenu(s.name,[
+    {label:'Переименовать ученика',fn:function(){ askText('Переименовать','Фамилия и имя',s.name,function(v){s.name=v;save();renderStudent();}); }},
+    {label:'Поделиться страницей ученика (текст)',fn:function(){ share(studentText(s)); }},
+    {label:'Удалить ученика',fn:function(){ askConfirm('Удалить ученика?','Ученик «'+s.name+'» со всеми предметами и оценками будет удалён.',function(){ var c=findClass(); c.students=c.students.filter(function(x){return x.id!==s.id;}); save(); show('students'); }); }}
+  ]);
+}
+function studentText(s){
+  var c=findClass(); var lines=[s.name+' ('+c.name+')'];
+  s.subjects.forEach(function(sub){
+    var yi=L.yearInfo(sub,data.settings);
+    var qs=[1,2,3,4].map(function(q){ var p=L.quarterPrelim(sub,q,th()); return ['I','II','III','IV'][q-1]+': '+(p===null?'—':p); }).join('  ');
+    lines.push(sub.name+' — '+qs+'  Год: '+(yi.prelim===null?'—':yi.prelim));
+  });
+  return lines.join('\n');
+}
+// --- Страница ученика ---
+function quarterTabs(){
+  var h='<div class="quarters" id="quarterTabs">';
+  [1,2,3,4].forEach(function(q){ h+='<div class="q'+(nav.quarter===q?' active':'')+'" onclick="setQuarter('+q+')">'+['I','II','III','IV'][q-1]+'</div>'; });
+  h+='<div class="q'+(nav.quarter===0?' active':'')+'" onclick="setQuarter(0)">Год</div></div>';
+  return h;
+}
+function setQuarter(q){ nav.quarter=q; if(q!==0) save(); renderStudent(); }
+function renderStudent(){
+  var s=findStudent(); if(!s){show('students');return;}
+  var c=findClass(); setTop(s.name);
+  var h='<div class="small">'+esc(c.name)+' · страница ученика</div>'+quarterTabs();
+  if(nav.quarter===0){
+    h+='<div class="headrow"><span>Предмет</span><span>I II III IV</span><span>Год</span></div>';
+    s.subjects.forEach(function(sub){
+      var yi=L.yearInfo(sub,data.settings);
+      var qs=yi.quarters.map(function(x){return x.prelim===null?'—':x.prelim;}).join(' ');
+      h+='<div class="srow" onclick="openSubject(\''+sub.id+'\')"><div class="name">'+esc(sub.name)+'</div><div class="avg">'+qs+'</div><div class="final '+fclass(yi.prelim)+'">'+(yi.prelim===null?'—':yi.prelim)+'</div></div>';
+    });
+  } else {
+    var q=nav.quarter;
+    h+='<div class="headrow"><span>Предмет · оценки</span><span>Четверть</span><span>Год</span></div>';
+    s.subjects.forEach(function(sub){
+      var grades=L.quarterList(sub,q); var a=L.quarterAvg(sub,q); var p=L.quarterPrelim(sub,q,th());
+      var yi=L.yearInfo(sub,data.settings);
+      h+='<div class="srow" onclick="openSubject(\''+sub.id+'\')"><div><div class="name">'+esc(sub.name)+'</div><div>'+grades.map(function(g){return chip(g.v);}).join('')+(grades.length?'':'<span class="small">нет оценок</span>')+'</div></div><div class="avg">'+L.fmtAvg(a)+' → <b class="'+fclass(p)+'">'+(p===null?'—':p)+'</b></div><div class="final '+fclass(yi.prelim)+'">'+(yi.prelim===null?'—':yi.prelim)+'</div></div>';
+    });
+    h+='<div id="needBlock">'+needBlockHtml(s,q)+'</div>';
+  }
+  if(!s.subjects.length) h+='<div class="empty">Предметов пока нет. Нажмите «+ Предмет».</div>';
+  h+='<button class="btn" onclick="addSubject()">+ Предмет</button><button class="btn grey" onclick="studentMenu()">⋮ Ученик: переименовать / поделиться / удалить</button>';
+  document.getElementById('viewStudent').innerHTML=h;
+}
+function needBlockHtml(s,q){
+  var h='<div class="card" style="margin-top:14px"><div class="name">Что нужно до следующей оценки</div><div class="small">'+['I','II','III','IV'][q-1]+' четверть</div></div>';
+  var any=false;
+  s.subjects.forEach(function(sub){
+    var grades=L.quarterList(sub,q); if(!grades.length) return; any=true;
+    var nv=L.needVariants(grades,th()); var dr=L.downRisk(grades,th());
+    var cur=nv.current;
+    var cls=cur>=5?'good':(cur<=2?'bad':'');
+    h+='<div class="card need '+cls+'"><div class="name">'+esc(sub.name)+' — сейчас '+(cur===null?'—':cur)+' ('+L.fmtAvg(nv.avg)+')</div><div class="small">';
+    if(cur>=5){ h+='Уже пятёрка.'; }
+    else {
+      nv.targets.forEach(function(t){
+        h+='До '+t.target+': '+t.options.map(function(o){ return o.count+' '+L.pluralGrades(o.count,o.grade)+(o.realistic?'':' — нереально за четверть'); }).join(' или ')+'<br>';
+      });
+    }
+    dr.forEach(function(r){ if(r.drops) h+='<span class="warn">⚠ Одна '+L.pluralGrades(1,r.grade)+' опустит до '+r.prelim+'</span><br>'; });
+    h+='</div></div>';
+  });
+  if(!any) h+='<div class="card"><div class="small">Нет оценок в этой четверти — добавьте оценки в предметах.</div></div>';
+  return h;
+}
+function addSubject(){
+  var s=findStudent();
+  var existing=s.subjects.map(function(x){return x.name;});
+  var items=PRESET.filter(function(p){return existing.indexOf(p)<0;}).map(function(p){
+    return {label:p,fn:function(){ s.subjects.push({id:uid(),name:p,quarters:{1:[],2:[],3:[],4:[]}}); save(); renderStudent(); }};
+  });
+  items.push({label:'+ Свой предмет…',fn:function(){ askText('Свой предмет','Название предмета','',function(v){ s.subjects.push({id:uid(),name:v,quarters:{1:[],2:[],3:[],4:[]}}); save(); renderStudent(); }); }});
+  itemMenu('Добавить предмет',items);
+}
+function openSubject(id){ nav.subjectId=id; nav.whatif=[]; if(nav.quarter===0) nav.quarter=2; show('subject'); }
+// --- Предмет ---
+function renderSubject(){
+  var sub=findSubject(); if(!sub){show('student');return;}
+  var s=findStudent(); var q=nav.quarter===0?2:nav.quarter;
+  setTop(sub.name);
+  var grades=L.quarterList(sub,q); var a=L.quarterAvg(sub,q); var p=L.quarterPrelim(sub,q,th());
+  var yi=L.yearInfo(sub,data.settings);
+  var h='<div class="small">'+esc(s.name)+' · '+['I','II','III','IV'][q-1]+' четверть · ср. '+L.fmtAvg(a)+' → '+(p===null?'—':p)+' · год '+(yi.prelim===null?'—':yi.prelim)+'</div>'+quarterTabs();
+  h+='<div class="card">';
+  if(!grades.length) h+='<div class="small">Оценок пока нет.</div>';
+  grades.forEach(function(g,i){
+    h+='<div class="listitem"><span>'+esc(g.d||'')+(g.t?' · '+esc(g.t):'')+'</span><span>'+chip(g.v)+' <button class="iconbtn" onclick="delGrade('+i+')">✕</button></span></div>';
+  });
+  h+='</div><label>Дата</label><input type="date" id="gDate" value="'+today()+'"><label>Тип (необязательно)</label><select id="gType">'+TYPES.map(function(t){return '<option value="'+esc(t)+'">'+esc(t||'— без типа —')+'</option>';}).join('')+'</select>';
+  h+='<div class="small">Добавить оценку:</div><div class="grades">'+[2,3,4,5].map(function(v){return '<button class="gb g'+v+'" onclick="addGrade('+v+')">'+v+'</button>';}).join('')+'</div>';
+  // Что будет, если
+  var base=grades.map(function(g){return g.v;}); var sim=base.concat(nav.whatif);
+  var sa=L.avg(sim); var sp=L.prelimFromAvg(sa,th()); var nv=L.needVariants(sim,th());
+  h+='<div class="card"><div class="name">Что будет, если…</div><div class="small">Нажимайте оценки в уме — без сохранения. Сейчас в уме: '+(nav.whatif.length?nav.whatif.join(', '):'ничего')+'<br>Станет ср. '+L.fmtAvg(sa)+' → '+(sp===null?'—':sp);
+  if(nv.targets.length&&nv.targets[0].options.length) h+='<br>До '+nv.targets[0].target+' останется: '+nv.targets[0].options.map(function(o){return o.count+' '+L.pluralGrades(o.count,o.grade);}).join(' или ');
+  h+='</div><div class="grades">'+[2,3,4,5].map(function(v){return '<button class="gb g'+v+'" onclick="nav.whatif.push('+v+');renderSubject()">'+v+'</button>';}).join('')+'</div><button class="btn grey smallbtn" onclick="nav.whatif=[];renderSubject()">Сбросить «что будет, если»</button></div>';
+  h+='<button class="btn grey" onclick="delLastGrade()">Удалить последнюю оценку</button>';
+  h+='<button class="btn grey" onclick="subjectMenu()">⋮ Предмет: переименовать / удалить</button>';
+  document.getElementById('viewSubject').innerHTML=h;
+}
+function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addGrade(v){
+  var sub=findSubject(); var q=nav.quarter===0?2:nav.quarter;
+  if(!sub.quarters[q]) sub.quarters[q]=[];
+  sub.quarters[q].push({v:v,d:document.getElementById('gDate').value||today(),t:document.getElementById('gType').value||''});
+  save(); renderSubject();
+}
+function delGrade(i){ var sub=findSubject(); var q=nav.quarter===0?2:nav.quarter; sub.quarters[q].splice(i,1); save(); renderSubject(); }
+function delLastGrade(){ var sub=findSubject(); var q=nav.quarter===0?2:nav.quarter; if(sub.quarters[q]&&sub.quarters[q].length){sub.quarters[q].pop();save();renderSubject();} }
+function subjectMenu(){
+  var sub=findSubject();
+  itemMenu(sub.name,[
+    {label:'Переименовать предмет',fn:function(){ askText('Переименовать','Название предмета',sub.name,function(v){sub.name=v;save();renderSubject();}); }},
+    {label:'Удалить предмет со всеми оценками',fn:function(){ askConfirm('Удалить предмет?','Предмет «'+sub.name+'» со всеми оценками будет удалён.',function(){ var s=findStudent(); s.subjects=s.subjects.filter(function(x){return x.id!==sub.id;}); save(); show('student'); }); }}
+  ]);
+}
+// --- Сводка по классу ---
+function renderSummary(){
+  var c=findClass(); if(!c){show('classes');return;}
+  setTop('Сводка · '+c.name);
+  var q=nav.quarter===0?2:nav.quarter;
+  var h='<div class="small">'+['I','II','III','IV'][q-1]+' четверть</div>'+quarterTabs().replace(/setQuarter/g,'setQuarterSummary');
+  // Средний по предметам
+  var bySubj={};
+  c.students.forEach(function(s){ s.subjects.forEach(function(sub){ var a=L.quarterAvg(sub,q); if(a!==null){ (bySubj[sub.name]=bySubj[sub.name]||[]).push(a); } }); });
+  h+='<div class="card"><div class="name">Средний балл класса по предметам</div>';
+  Object.keys(bySubj).sort().forEach(function(name){ var arr=bySubj[name]; var a=arr.reduce(function(x,y){return x+y;},0)/arr.length; h+='<div class="listitem"><span>'+esc(name)+'</span><span class="final '+fclass(L.prelimFromAvg(a,th()))+'">'+L.fmtAvg(a)+'</span></div>'; });
+  if(!Object.keys(bySubj).length) h+='<div class="small">Нет оценок.</div>';
+  h+='</div><div class="card"><div class="name">Зона риска</div>';
+  var any=false;
+  c.students.forEach(function(s){ var r=L.studentRiskSubjects(s,q,th()); if(r.length){any=true; h+='<div class="listitem"><span>'+esc(s.name)+'</span><span class="small">'+esc(r.join(', '))+'</span></div>';} });
+  if(!any) h+='<div class="small">Никого: все на 4 и 5.</div>';
+  h+='</div><div class="card"><div class="name">Рейтинг учеников</div>';
+  c.students.map(function(s){return {n:s.name,a:L.studentQuarterAvg(s,q)};}).sort(function(x,y){return (y.a||0)-(x.a||0);}).forEach(function(r,i){ h+='<div class="listitem"><span>'+(i+1)+'. '+esc(r.n)+'</span><span class="final '+fclass(L.prelimFromAvg(r.a,th()))+'">'+L.fmtAvg(r.a)+'</span></div>'; });
+  h+='</div><button class="btn grey" onclick="share(summaryText())">Поделиться сводкой (текст)</button>';
+  document.getElementById('viewSummary').innerHTML=h;
+}
+function setQuarterSummary(q){ nav.quarter=q; if(q!==0) save(); renderSummary(); }
+function summaryText(){
+  var c=findClass(); var q=nav.quarter===0?2:nav.quarter;
+  var lines=['Сводка '+c.name+', '+['I','II','III','IV'][q-1]+' четверть'];
+  c.students.forEach(function(s){ lines.push(s.name+' — ср. '+L.fmtAvg(L.studentQuarterAvg(s,q))); });
+  return lines.join('\n');
+}
+// --- Настройки ---
+function renderSettings(){
+  setTop('Настройки');
+  var t=th();
+  var h='<div class="card"><div class="name">Пороги оценок</div><div class="small">Средний балл, с которого ставится оценка. Обычные: 2,5 / 3,5 / 4,5.</div>';
+  h+='<label>Тройка от</label><input id="th3" type="number" step="0.1" min="2" max="5" value="'+t[3]+'">';
+  h+='<label>Четвёрка от</label><input id="th4" type="number" step="0.1" min="2" max="5" value="'+t[4]+'">';
+  h+='<label>Пятёрка от</label><input id="th5" type="number" step="0.1" min="2" max="5" value="'+t[5]+'">';
+  h+='<label>Годовая оценка считается</label><select id="yearMethod"><option value="quarters"'+(data.settings.yearMethod==='quarters'?' selected':'')+'>по четвертным итогам</option><option value="all"'+(data.settings.yearMethod==='all'?' selected':'')+'>по всем оценкам года</option></select>';
+  h+='<button class="btn green" onclick="saveSettings()">Сохранить настройки</button></div>';
+  h+='<div class="card"><div class="name">Бэкап</div><div class="small">Все классы, ученики и оценки одним текстом. Сохраните его в заметках или отправьте себе — по нему всё восстанавливается.</div>';
+  h+='<button class="btn" onclick="share(JSON.stringify(data))">Поделиться бэкапом</button>';
+  h+='<button class="btn grey" onclick="importBackup()">Импорт бэкапа (вставить текст)</button></div>';
+  h+='<div class="card"><div class="name">Опасная зона</div><button class="btn red" onclick="resetAll()">Удалить все данные</button></div>';
+  h+='<div class="small">Дневник оценок 1.0.0 · данные хранятся только на этом телефоне.</div>';
+  document.getElementById('viewSettings').innerHTML=h;
+}
+function saveSettings(){
+  var a=parseFloat(document.getElementById('th3').value), b=parseFloat(document.getElementById('th4').value), c=parseFloat(document.getElementById('th5').value);
+  if(!(a>=2&&a<b&&b<c&&c<=5)){ toast('Пороги должны возрастать: тройка < четвёрка < пятёрка'); return; }
+  data.settings.thresholds={3:a,4:b,5:c};
+  data.settings.yearMethod=document.getElementById('yearMethod').value;
+  save(); toast('Настройки сохранены'); renderSettings();
+}
+function importBackup(){
+  openSheet('<h3>Импорт бэкапа</h3><div class="small">Вставьте текст бэкапа. Текущие данные будут заменены.</div><textarea id="impText" rows="8" placeholder="Вставьте сюда текст бэкапа"></textarea><button class="btn red" id="impOk">Заменить данные</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  document.getElementById('impOk').onclick=function(){
+    try{ var d=JSON.parse(document.getElementById('impText').value); if(!d||!Array.isArray(d.classes)) throw new Error('bad');
+      data=d; if(!data.settings) data.settings={thresholds:{3:2.5,4:3.5,5:4.5},yearMethod:'quarters'};
+      save(); closeModal(); toast('Бэкап восстановлен'); show('classes');
+    }catch(e){ toast('Не похоже на бэкап дневника'); }
+  };
+}
+function resetAll(){
+  askConfirm('Удалить все данные?','Все классы, ученики и оценки будут удалены без восстановления. Сначала сделайте бэкап!',function(){
+    askConfirm('Точно удалить всё?','Это последнее подтверждение.',function(){
+      data={classes:[],settings:{thresholds:{3:2.5,4:3.5,5:4.5},yearMethod:'quarters'},currentQuarter:2}; save(); show('classes');
+    });
+  });
+}
+show('classes');
+/* ===== Обновления из GitHub Releases (как в Смета PRO) ===== */
+function updCmpVer(a,b){var pa=String(a).split('.'),pb=String(b).split('.');var len=Math.max(pa.length,pb.length);for(var i=0;i<len;i++){var va=i<pa.length?parseInt(pa[i],10)||0:0,vb=i<pb.length?parseInt(pb[i],10)||0:0;if(va!==vb)return va<vb?-1:1;}return 0;}
+function updIsNewer(cand,inst){return updCmpVer(cand,inst)>0;}
+function updFmtSize(bytes){if(bytes==null||bytes<=0)return '';if(bytes<1048576)return Math.round(bytes/1024)+' КБ';return (bytes/1048576).toFixed(1).replace('.',',')+' МБ';}
+function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Android.updVersion;}catch(e){return false;}}
+function updEnabled(){try{var v=localStorage.getItem('grades_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
+function updSetEnabled(v){try{localStorage.setItem('grades_upd_enabled',v?'1':'0');}catch(e){}}
+var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.0.0';}catch(e){}}
+function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
+function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
+function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function updRender(){
+  var box=document.getElementById('upd-box');if(!box)return;
+  var inst=(updInstalled&&updInstalled.name)?updEsc(updInstalled.name):'неизвестна';
+  var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;"><b style="font-size:18px;">Обновления программы</b><button id="upd-x" style="border:0;background:#f1f5f9;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer;">×</button></div><p style="margin:0 0 12px;color:#475569;">Установлена версия: <b>'+inst+'</b></p>';
+  if(updStatus==='checking'){html+='<p style="margin:0 0 12px;">Проверка обновлений…</p>';}
+  else if(updStatus==='current'){html+='<p style="margin:0 0 12px;">У вас актуальная версия.</p>';}
+  else if(updStatus==='available'&&updCandidate){html+='<div style="border:2px solid #16a34a;background:#dcfce7;border-radius:12px;padding:14px;margin-bottom:12px;"><div style="font-size:15px;margin-bottom:4px;">Доступна новая версия</div><div style="font-size:22px;font-weight:700;margin-bottom:4px;">'+updEsc(updCandidate.version)+'</div><div style="color:#166534;margin-bottom:12px;">Размер: '+updFmtSize(updCandidate.size)+'</div><button id="upd-go" style="width:100%;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:16px;padding:12px;border-radius:10px;cursor:pointer;">Обновить</button></div>';}
+  else if(updStatus==='downloading'){var p=updProgress||{done:0,total:0,kbps:0};var pct=p.total>0?Math.floor(p.done*100/p.total):0;var spd=p.kbps>=1024?(p.kbps/1024).toFixed(1).replace('.',',')+' МБ/с':p.kbps+' КБ/с';html+='<p style="margin:0 0 8px;">Скачивание обновления…</p><div style="background:#e2e8f0;border-radius:8px;height:14px;overflow:hidden;margin-bottom:8px;"><div id="upd-bar" style="background:#16a34a;height:100%;width:'+pct+'%;"></div></div><p id="upd-ptxt" style="margin:0 0 12px;color:#475569;">'+(p.total>0?updFmtSize(p.done)+' из '+updFmtSize(p.total)+' • '+pct+'% • '+spd:updFmtSize(p.done)+' • '+spd)+'</p>';}
+  else if(updStatus==='downloaded'){html+='<p style="margin:0 0 12px;">Обновление скачано'+(updCandidate?' — версия '+updEsc(updCandidate.version):'')+'. Установить его?</p><button id="upd-install" style="width:100%;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:16px;padding:12px;border-radius:10px;cursor:pointer;margin-bottom:8px;">Установить</button><button id="upd-later" style="width:100%;border:1px solid #cbd5e1;background:#fff;font-size:15px;padding:10px;border-radius:10px;cursor:pointer;">Позже</button>';}
+  else if(updStatus==='installing'){html+='<p style="margin:0 0 12px;">Открываю установщик… Если установка не началась, разрешите установку из неизвестных источников для «Дневника оценок» в настройках телефона.</p>';}
+  else if(updStatus==='error'){html+='<p style="margin:0 0 12px;color:#b91c1c;">'+updEsc(updStatusText)+'</p><button id="upd-retry" style="width:100%;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:15px;padding:11px;border-radius:10px;cursor:pointer;">Повторить проверку</button>';}
+  html+='<label style="display:flex;gap:10px;align-items:center;font-size:15px;margin-top:14px;"><input type="checkbox" id="upd-chk" style="width:20px;height:20px;flex:none;">Получать обновления</label><p style="margin:6px 0 0;color:#64748b;font-size:13px;">Автоматическая проверка — при запуске. Вручную — по нажатию на версию в шапке.</p>';
+  box.innerHTML=html;
+  var x=document.getElementById('upd-x');if(x)x.onclick=updClose;
+  var chk=document.getElementById('upd-chk');if(chk){chk.checked=updEnabled();chk.onchange=function(){updSetEnabled(chk.checked);};}
+  var go=document.getElementById('upd-go');if(go)go.onclick=updStartDownload;
+  var ins=document.getElementById('upd-install');if(ins)ins.onclick=updDoInstall;
+  var lat=document.getElementById('upd-later');if(lat)lat.onclick=updClose;
+  var rt=document.getElementById('upd-retry');if(rt)rt.onclick=function(){updOpen();};
+}
+function updShow(status,text){updStatus=status;if(text)updStatusText=text;updRender();}
+function updOpen(){updEnsureOv();document.getElementById('upd-ov').style.display='flex';if(!updHasBridge()){updShow('error','Проверка обновлений доступна только в приложении.');return;}updShow('checking');try{Android.updCheck();}catch(e){updShow('error','Не удалось начать проверку.');}}
+function updOpenAvailable(){updEnsureOv();document.getElementById('upd-ov').style.display='flex';updShow('available');}
+window.__updCheckResult=function(res){
+  try{
+    if(updAutoPending){updAutoPending=false;if(res&&res.ok&&updInstalled&&updIsNewer(res.version,updInstalled.name)){updCandidate=res;updOpenAvailable();}return;}
+    if(!res||!res.ok){updShow('error',(res&&res.error)||'Не удалось проверить обновления.');return;}
+    updCandidate=res;
+    if(updInstalled&&updIsNewer(res.version,updInstalled.name))updShow('available');else updShow('current');
+  }catch(e){updShow('error','Ошибка проверки обновлений.');}
+};
+function updStartDownload(){if(updStatus==='downloading'||!updCandidate)return;updProgress={done:0,total:updCandidate.size||0,kbps:0};updShow('downloading');try{Android.updDownload(updCandidate.href);}catch(e){updShow('error','Не удалось начать скачивание.');}}
+window.__updProgress=function(done,total,kbps){if(updStatus!=='downloading')return;updProgress={done:done,total:total,kbps:kbps};var bar=document.getElementById('upd-bar');var txt=document.getElementById('upd-ptxt');if(bar&&total>0)bar.style.width=Math.floor(done*100/total)+'%';if(txt){var spd=kbps>=1024?(kbps/1024).toFixed(1).replace('.',',')+' МБ/с':kbps+' КБ/с';txt.textContent=total>0?updFmtSize(done)+' из '+updFmtSize(total)+' • '+Math.floor(done*100/total)+'% • '+spd:updFmtSize(done)+' • '+spd;}};
+window.__updDownloadDone=function(res){if(!res||!res.ok){updShow('error',(res&&res.error)||'Не удалось скачать обновление.');return;}if(updCandidate)updCandidate.version=res.versionName||updCandidate.version;updShow('downloaded');};
+function updDoInstall(){if(updStatus==='installing')return;updShow('installing');try{Android.updInstall();}catch(e){updShow('error','Не удалось начать установку.');}}
+function updAutoCheck(){if(updAutoDone||!updEnabled()||!updHasBridge())return;updAutoDone=true;updAutoPending=true;try{Android.updCheck();}catch(e){updAutoPending=false;}}
+try{updLoadInstalled();var ub=document.getElementById('upd-ver');if(ub)ub.onclick=function(){updOpen();};setTimeout(updAutoCheck,1500);}catch(e){}
+</script></body></html>
