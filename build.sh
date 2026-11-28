@@ -14,7 +14,7 @@ ZIPALIGN="$SDK/build-tools/34.0.0/zipalign"
 APKSIGNER="$SDK/build-tools/34.0.0/apksigner"
 DIR="$ROOT/grades"
 BUILD="$ROOT/work"
-OUT="${OUT:-$ROOT/GradesDiary-v1.0.0.apk}"
+OUT="${OUT:-$ROOT/GradesDiary-v1.0.1.apk}"
 KS="$ROOT/grades.keystore"
 KS_PASS=$(cat "$ROOT/.ks-pass")
 rm -rf "$BUILD"
