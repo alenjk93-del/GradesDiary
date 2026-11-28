@@ -45,7 +45,7 @@ label{font-size:13px;color:#475569;display:block;margin-top:8px}
 .empty{text-align:center;color:#64748b;padding:26px 12px;line-height:1.5}
 .warn{color:#b45309;font-weight:650}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Дневник оценок</div><div class="ver" id="upd-ver" title="Обновления">1.0.0</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Дневник оценок</div><div class="ver" id="upd-ver" title="Обновления">1.0.1</div></div>
 <div class="wrap">
 <div class="view" id="viewClasses"></div>
 <div class="view" id="viewStudents"></div>
@@ -341,7 +341,7 @@ function renderSettings(){
   h+='<button class="btn" onclick="share(JSON.stringify(data))">Поделиться бэкапом</button>';
   h+='<button class="btn grey" onclick="importBackup()">Импорт бэкапа (вставить текст)</button></div>';
   h+='<div class="card"><div class="name">Опасная зона</div><button class="btn red" onclick="resetAll()">Удалить все данные</button></div>';
-  h+='<div class="small">Дневник оценок 1.0.0 · данные хранятся только на этом телефоне.</div>';
+  h+='<div class="small">Дневник оценок 1.0.1 · тестовая версия для проверки обновлений · данные хранятся только на этом телефоне.</div>';
   document.getElementById('viewSettings').innerHTML=h;
 }
 function saveSettings(){
@@ -376,7 +376,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('grades_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('grades_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.0.0';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.0.1';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
